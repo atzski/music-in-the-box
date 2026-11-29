@@ -6,7 +6,7 @@
 
 ### Votre musique, par-dessus votre jeu.
 
-Pilotez YouTube Music, ou n'importe quel lecteur de musique Windows, sans quitter votre partie. Un raccourci, et un petit panneau de verre glisse par-dessus l'action ; encore une fois, et vous revoilà dans le combat.
+Pilotez YouTube Music sans quitter votre partie. Un raccourci, et un petit panneau de verre glisse par-dessus l'action ; encore une fois, et vous revoilà dans le combat.
 
 <a href="https://github.com/atzski/ibox/releases/latest"><strong>Télécharger iBox</strong></a> · puis <strong>Paramètres › Plugins › Music in the Box</strong>
 
@@ -61,7 +61,6 @@ Avant l'installation, iBox affiche exactement ce que le plugin pourra faire :
 - afficher un panneau par-dessus vos jeux ;
 - réserver un raccourci clavier (Alt+C par défaut) ;
 - lire la manette pour ouvrir et piloter son panneau (Vue + Y) ;
-- voir et piloter le lecteur de musique de Windows ;
 - voir le jeu sous son panneau, pour l'effet de verre ;
 - ouvrir music.youtube.com dans une fenêtre isolée.
 

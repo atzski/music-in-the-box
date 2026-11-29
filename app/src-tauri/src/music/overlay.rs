@@ -480,7 +480,7 @@ fn pad_thread(app: AppHandle) {
             }
         };
         let mut before = 0u16;
-        let mut combo_since: Option<Instant> = None;
+        let mut combo_hold: Option<(u32, Instant)> = None;
         let mut combo_fired = false;
         let mut repeat_at: Option<Instant> = None;
         let mut idle_checks = 0u32;
@@ -488,38 +488,49 @@ fn pad_thread(app: AppHandle) {
             // panneau endormi : la manette n'est pas lue
             let Some(combo) = config().and_then(|c| c.combo) else {
                 before = 0;
-                combo_since = None;
+                combo_hold = None;
+                combo_fired = false;
                 std::thread::sleep(Duration::from_millis(500));
                 continue;
             };
             // toutes les manettes réunies : n'importe laquelle ouvre et pilote le panneau
             let mut now = 0u16;
             let mut connected = false;
+            let mut combo_slot = None;
             for slot in 0..4 {
                 let mut s = XState::default();
                 if unsafe { get(slot, &mut s) } == 0 {
                     connected = true;
                     now |= s.pad.buttons;
+                    if s.pad.buttons & combo == combo && combo_slot.is_none() {
+                        combo_slot = Some(slot);
+                    }
                 }
             }
             if !connected {
                 // aucune manette : on vérifie une fois par seconde seulement
                 idle_checks += 1;
                 before = 0;
+                combo_hold = None;
+                combo_fired = false;
                 std::thread::sleep(Duration::from_millis(if idle_checks > 3 { 1000 } else { 100 }));
                 continue;
             }
             idle_checks = 0;
 
-            if now & combo == combo {
-                let since = *combo_since.get_or_insert_with(Instant::now);
+            if let Some(slot) = combo_slot {
+                let since = match combo_hold {
+                    Some((previous, since)) if previous == slot => since,
+                    _ => Instant::now(),
+                };
+                combo_hold = Some((slot, since));
                 if !combo_fired && since.elapsed() >= COMBO_HOLD {
                     combo_fired = true;
                     super::diag::log(&app, "combo manette reçu");
                     toggle(&app);
                 }
             } else {
-                combo_since = None;
+                combo_hold = None;
                 combo_fired = false;
             }
 

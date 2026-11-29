@@ -25,7 +25,7 @@ if (dry) {
   console.log(`--dry-run : Release ${repo} v${version} et catalogue non modifiés.`);
   process.exit(0);
 }
-run("gh", ["release", "create", `v${version}`, file, "--repo", repo, "--title", `${name} ${version}`, "--notes", process.env.NOTES]);
+run("gh", ["release", "create", `v${version}`, file, "--repo", repo, "--title", `${name} ${version}`, "--notes", process.env.NOTES, "--latest=false", "--target", "main"]);
 
 const catalog = join(root, "..", "ibox", "services", "inetbox", "src", "plugins.ts");
 const src = readFileSync(catalog, "utf8");

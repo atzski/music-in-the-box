@@ -5,6 +5,13 @@
  * Le test src/i18n/coverage.test.ts signale tout texte français sans traduction.
  */
 export const EN: Record<string, string> = {
+  "Recherche indisponible.": "Search unavailable.",
+  "Réessayer": "Try again",
+  "Réglage du volume impossible.": "Could not change the volume.",
+  "Lecture impossible. Réessayez.": "Could not start playback. Try again.",
+  "La file a changé. Choisissez de nouveau un titre.": "The queue changed. Select a track again.",
+  "Lancement de la lecture…": "Starting playback…",
+  "Lancer la radio à partir du titre populaire": "Start radio from the top track",
   // ——— Propres à l'app autonome ———
   "Connectez-vous une fois dans la fenêtre YouTube Music : la session reste sur ce PC, dans un dossier à part.": "Sign in once in the YouTube Music window: the session stays on this PC, in a separate folder.",
   "YouTube Music par-dessus vos jeux.": "YouTube Music on top of your games.",

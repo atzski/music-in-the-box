@@ -452,6 +452,21 @@ export async function loadPlaylist(id: string, onTracks: (tracks: Track[], done:
   return all;
 }
 
+export type PlaybackTarget = { videoId?: string; playlistId?: string; index?: number };
+
+export async function confirmPlayback(target: PlaybackTarget, active: () => boolean): Promise<void> {
+  const deadline = Date.now() + 8000;
+  while (active() && Date.now() < deadline) {
+    try {
+      if (await ytm<boolean>("playbackTarget", target)) return;
+    } catch (error) {
+      if (error === "commande-inconnue") return;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 400));
+  }
+  if (active()) throw new Error("lecture-non-confirmee");
+}
+
 export const music = {
   state: () => invoke<MusicState>("music_state"),
   control: (action: MusicAction, value?: number) => invoke<MusicState>("music_control", { action, value }),
@@ -487,7 +502,7 @@ export const music = {
   /** Paroles d'un titre (pont 1.0.3 et plus) : null quand YouTube Music n'en a pas. */
   lyrics: (videoId: string) => ytm<Lyrics | null>("lyrics", { videoId }),
   /** Lance un titre, une playlist, ou une playlist à partir d'un titre. */
-  play: (item: { videoId?: string; playlistId?: string; index?: number }) => ytm<boolean>("playItem", item),
+  play: (item: PlaybackTarget) => ytm<boolean>("playItem", item),
   /**
    * Fondus entre les titres (pont 5 et plus ; un pont plus ancien rejette « commande-inconnue »).
    * `cross` (pont 6) : « ok » quand le fondu enchaîné est possible, sinon la raison du repli.

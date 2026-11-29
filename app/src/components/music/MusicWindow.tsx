@@ -11,6 +11,7 @@ import { PadKeyboard } from "@/components/shell/PadKeyboard";
 import { input } from "@/input/InputController";
 import { useSettings } from "@/services/settings";
 import { Logo } from "./Logo";
+import { confirmPlayback, type PlaybackTarget } from "@/services/musicBox";
 
 const MINI_W = 380;
 /** Mode réduit : une barre fine, de taille fixe (la carte s'y anime d'un seul geste). */
@@ -151,6 +152,8 @@ export function MusicWindow() {
   const [open, setOpen] = useState(true);
   const [view, setView] = useState<View>("mini");
   const [error, setError] = useState<string | null>(null);
+  const [launching, setLaunching] = useState(false);
+  const launchSequence = useRef(0);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[] | null>(cachedPlaylists);
   const [listsError, setListsError] = useState<string | null>(null);
@@ -176,6 +179,8 @@ export function MusicWindow() {
   /** Sens de la dernière navigation (1 : on avance, -1 : on revient) : oriente les fondus. */
   const [dir, setDir] = useState<1 | -1>(1);
   const busy = useRef(false);
+  const volumeInFlight = useRef(false);
+  const queuedVolume = useRef<number | undefined>(undefined);
   const card = useRef<HTMLElement>(null);
   // historique du panneau : chaque fiche ouverte (playlist, artiste, album) retient l'écran d'où
   // l'on vient, avec son défilement et l'élément choisi ; Retour (bouton, B, Échap) y revient d'un
@@ -464,7 +469,29 @@ export function MusicWindow() {
     [close, release, stayOpen, stepBack],
   );
   const act = useCallback(async (action: MusicAction, value?: number) => {
-    if (busy.current && action !== "volume") return;
+    if (action === "volume") {
+      queuedVolume.current = value;
+      if (volumeInFlight.current) return;
+      volumeInFlight.current = true;
+      try {
+        while (queuedVolume.current !== undefined) {
+          const next = queuedVolume.current;
+          queuedVolume.current = undefined;
+          await music.control(action, next);
+        }
+      } catch {
+        queuedVolume.current = undefined;
+        setError("Réglage du volume impossible.");
+      } finally {
+        volumeInFlight.current = false;
+      }
+      return;
+    }
+    if (busy.current) return;
+    if (action === "pause" || action === "toggle" || action === "next" || action === "prev") {
+      launchSequence.current++;
+      setLaunching(false);
+    }
     busy.current = true;
     setError(null);
     try {
@@ -495,11 +522,16 @@ export function MusicWindow() {
     [act, compact, go, n, state?.youtube, view, youtube],
   );
 
-  const play = useCallback(async (item: { videoId?: string; playlistId?: string; index?: number }, memo?: Launch) => {
+  const play = useCallback(async (item: PlaybackTarget, memo?: Launch) => {
+    const id = ++launchSequence.current;
+    const active = () => id === launchSequence.current;
     sound.play("select");
     setError(null);
+    setLaunching(true);
     try {
       await music.play(item);
+      await confirmPlayback(item, active);
+      if (!active()) return;
       // une playlist ou un album lancé sera proposé la prochaine fois que rien ne joue
       if (memo) {
         saveLaunch(memo);
@@ -512,23 +544,33 @@ export function MusicWindow() {
       setDetail(null);
       setArtist(null);
       setAlbum(null);
-      window.setTimeout(() => void music.state().then(setState).catch(() => undefined), 1200);
     } catch {
-      setError("Lecture impossible.");
+      if (active()) setError("Lecture impossible. Réessayez.");
+    } finally {
+      if (active()) setLaunching(false);
     }
   }, []);
   // titre de la file du lecteur : on y saute, la file (et ce qu'on y a ajouté) reste
   const playInQueue = useCallback(async (q: { queueIndex: number; videoId: string }) => {
+    const id = ++launchSequence.current;
+    setLaunching(false);
     sound.play("select");
     setError(null);
     try {
       await music.queuePlay(q);
+      if (id !== launchSequence.current) return;
       history.current = [];
       setDir(-1);
       setView("mini");
       window.setTimeout(() => void music.state().then(setState).catch(() => undefined), 1200);
-    } catch {
-      setError("Lecture impossible.");
+    } catch (error) {
+      if (id !== launchSequence.current) return;
+      if (error === "file-modifiee") {
+        setError("La file a changé. Choisissez de nouveau un titre.");
+        void music.queue().then((items) => {
+          if (id === launchSequence.current) setQueue(items);
+        }).catch(() => undefined);
+      } else setError("Lecture impossible.");
     }
   }, []);
 
@@ -576,18 +618,26 @@ export function MusicWindow() {
   const searchSeq = useRef(0);
   const runSearch = useCallback((q: string) => {
     const text = q.trim();
-    if (!text) return setSearch((s) => ({ ...s, songs: null, videos: null, artists: null, albums: null, loading: false }));
     const id = ++searchSeq.current;
+    if (!text) return setSearch((s) => ({ ...s, songs: null, videos: null, artists: null, albums: null, loading: false }));
     setSearch((s) => ({ ...s, loading: true }));
-    void Promise.all([
-      music.search(text).catch(() => [] as Track[]),
-      music.searchVideos(text).catch(() => [] as Track[]),
-      music.searchArtists(text).catch(() => [] as Artist[]),
-      music.searchAlbums(text).catch(() => [] as Album[]),
-    ]).then(([songs, videos, artists, albums]) => {
+    void Promise.allSettled([
+      music.search(text),
+      music.searchVideos(text),
+      music.searchArtists(text),
+      music.searchAlbums(text),
+    ]).then(([songResult, videoResult, artistResult, albumResult]) => {
       if (id !== searchSeq.current) return;
+      const songs = songResult.status === "fulfilled" ? songResult.value : [];
+      const videos = videoResult.status === "fulfilled" ? videoResult.value : [];
+      const artists = artistResult.status === "fulfilled" ? artistResult.value : [];
+      const albums = albumResult.status === "fulfilled" ? albumResult.value : [];
+      const failed = { songs: songResult, videos: videoResult, artists: artistResult, albums: albumResult };
       // aucun titre officiel (son de fan, extrait de jeu, remix…) : on montre aussitôt les vidéos
-      setSearch((s) => ({ ...s, songs, videos, artists, albums, loading: false, kind: s.kind === "songs" && !songs.length && videos.length ? "videos" : s.kind }));
+      setSearch((s) => ({
+        ...s, songs, videos, artists, albums, failed, loading: false,
+        kind: s.kind === "songs" && songResult.status === "fulfilled" && !songs.length && videos.length ? "videos" : s.kind,
+      }));
     });
   }, []);
   useEffect(() => {
@@ -845,7 +895,10 @@ export function MusicWindow() {
                               <Search
                                 search={search}
                                 current={n}
-                                onQuery={(query) => setSearch((s) => ({ ...s, query }))}
+                                onQuery={(query) => {
+                                  searchSeq.current++;
+                                  setSearch((s) => ({ ...s, query }));
+                                }}
                                 onKind={(kind) => setSearch((s) => ({ ...s, kind }))}
                                 onSubmit={() => runSearch(search.query)}
                                 onPlay={(t) => void play({ videoId: t.videoId })}
@@ -876,15 +929,15 @@ export function MusicWindow() {
               )}
             </AnimatePresence>
             <AnimatePresence>
-              {error && (
+              {(error || launching) && (
                 <motion.p
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 8 }}
-                  className="absolute right-5 bottom-5 left-5 rounded-xl bg-[#E8433A]/30 px-3 py-2 text-[0.85rem] font-bold backdrop-blur-md"
+                  className={`absolute right-5 bottom-5 left-5 rounded-xl px-3 py-2 text-[0.85rem] font-bold backdrop-blur-md ${error ? "bg-[#E8433A]/30" : "pointer-events-none bg-black/60"}`}
                   role="status"
                 >
-                  {error}
+                  {error || "Lancement de la lecture…"}
                 </motion.p>
               )}
             </AnimatePresence>
@@ -1615,7 +1668,8 @@ function VolumeBar({ value, onChange }: { value: number; onChange: (v: number) =
     e.preventDefault();
     e.stopPropagation();
     const v = Math.max(0, Math.min(100, shown + step));
-    set(v);
+    window.clearTimeout(release.current);
+    setLocal(v);
     send(v, true);
     release.current = window.setTimeout(() => setLocal(null), 900);
   };
@@ -1988,7 +2042,7 @@ function Card({ list, index, onClick }: { list: Playlist; index: number; onClick
 }
 
 /** En-tête d'une fiche (playlist, artiste) : image, nom, gros bouton lecture. */
-function DetailHeader({ image, round, title, subtitle, onPlay, playLabel }: { image: string | null; round?: boolean; title: string; subtitle?: string; onPlay: () => void; playLabel: string }) {
+function DetailHeader({ image, round, title, subtitle, onPlay, playLabel }: { image: string | null; round?: boolean; title: string; subtitle?: string; onPlay?: () => void; playLabel: string }) {
   return (
     <div className="flex items-center gap-4">
       <motion.div initial={reduced() ? false : { scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING.smooth} className={`size-20 flex-none overflow-hidden ring-1 ring-white/10 ${round ? "rounded-full" : "rounded-2xl"}`}>
@@ -1998,7 +2052,7 @@ function DetailHeader({ image, round, title, subtitle, onPlay, playLabel }: { im
         <div className="truncate font-display text-[1.2rem] font-semibold">{title}</div>
         {subtitle && <div className="truncate text-[0.78rem] font-bold text-white/50">{subtitle}</div>}
       </div>
-      <motion.button type="button" data-focusable data-autofocus aria-label={playLabel} title={playLabel} whileTap={{ scale: 0.88 }} onClick={onPlay} className="ibox-focusable ibox-btn ibox-btn-primary grid size-14 flex-none place-items-center rounded-full [--ring-radius:999px]">
+      <motion.button type="button" data-focusable data-autofocus aria-label={playLabel} title={playLabel} disabled={!onPlay} whileTap={onPlay ? { scale: 0.88 } : undefined} onClick={onPlay} className="ibox-focusable ibox-btn ibox-btn-primary grid size-14 flex-none place-items-center rounded-full [--ring-radius:999px] disabled:opacity-40">
         <Icon name="play" size="1.4rem" />
       </motion.button>
     </div>
@@ -2075,7 +2129,7 @@ function ArtistDetail({ artist, current, onPlay, onRadio, onCard }: { artist: Ar
   return (
     <>
       {/* le gros bouton lance le titre le plus populaire, puis la radio qui en découle : la musique ne s'arrête pas au bout d'un titre */}
-      <DetailHeader image={page?.thumbnail ?? artist.preview.thumbnail} round title={page?.name || artist.preview.name} subtitle={page?.subtitle || artist.preview.subtitle} playLabel="Lancer la radio de l’artiste" onPlay={() => top?.[0] && onRadio(top[0])} />
+      <DetailHeader image={page?.thumbnail ?? artist.preview.thumbnail} round title={page?.name || artist.preview.name} subtitle={page?.subtitle || artist.preview.subtitle} playLabel="Lancer la radio à partir du titre populaire" onPlay={top?.[0] ? () => onRadio(top[0]) : undefined} />
       <Scroll>
         <div className="mt-2 flex flex-col gap-0.5">
           {shown === null ? (
@@ -2200,7 +2254,7 @@ function AlbumDetail({ album, current, onPlay }: { album: { preview: Album; page
   };
   return (
     <>
-      <DetailHeader image={page?.thumbnail ?? album.preview.thumbnail} title={page?.title || album.preview.title} subtitle={albumLine(page ? { ...page, type: album.preview.type } : album.preview)} playLabel="Lire l’album" onPlay={() => playAt(0)} />
+      <DetailHeader image={page?.thumbnail ?? album.preview.thumbnail} title={page?.title || album.preview.title} subtitle={albumLine(page ? { ...page, type: album.preview.type } : album.preview)} playLabel="Lire l’album" onPlay={list || tracks?.[0] ? () => playAt(0) : undefined} />
       <Scroll>
         <div className="mt-2 flex flex-col gap-0.5">
           {tracks === null ? (
@@ -2665,7 +2719,7 @@ const SEARCH_TABS: { value: SearchKind; label: string; tone: string; icon: React
   },
 ];
 
-type SearchState = { query: string; kind: SearchKind; songs: Track[] | null; videos: Track[] | null; artists: Artist[] | null; albums: Album[] | null; loading: boolean };
+type SearchState = { query: string; kind: SearchKind; songs: Track[] | null; videos: Track[] | null; artists: Artist[] | null; albums: Album[] | null; loading: boolean; failed?: Record<SearchKind, { status: "fulfilled" | "rejected" }> };
 
 /** Recherche : titres, vidéos (sons de fans, extraits, remix…), artistes ou albums (onglets en icônes). Clavier virtuel d'iBox à la manette. */
 function Search({ search, current, onQuery, onKind, onSubmit, onPlay, onArtist, onAlbum }: {
@@ -2724,6 +2778,11 @@ function Search({ search, current, onQuery, onKind, onSubmit, onPlay, onArtist, 
               ))}
             </div>
           )
+        ) : !search.loading && search.failed?.[search.kind]?.status === "rejected" ? (
+          <div className="grid justify-items-center gap-2 py-8 text-center" role="status">
+            <p>Recherche indisponible.</p>
+            <button type="button" data-focusable className="ibox-focusable ibox-btn ibox-btn-primary rounded-full px-4 py-2" onClick={onSubmit}>Réessayer</button>
+          </div>
         ) : list.length === 0 && !search.loading ? (
           <p className="py-8 text-center text-[0.9rem] font-bold text-white/55">Aucun résultat.</p>
         ) : (

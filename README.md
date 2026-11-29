@@ -6,7 +6,7 @@
 
 ### Your music, on top of your game.
 
-Control YouTube Music, or any music player on Windows, without leaving your game. One shortcut and a small glass panel slides in over the action; press it again and you are back in the fight.
+Control YouTube Music without leaving your game. One shortcut and a small glass panel slides in over the action; press it again and you are back in the fight.
 
 <a href="https://github.com/atzski/ibox/releases/latest"><strong>Get iBox</strong></a> · then <strong>Settings › Plugins › Music in the Box</strong>
 
