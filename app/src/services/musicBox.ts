@@ -369,14 +369,6 @@ export function stepFade(value: number | null, dir: 1 | -1, own = false): number
  */
 export type CrossStatus = "ok" | "compte" | "pub" | "indisponible";
 
-/** Note du panneau quand le fondu enchaîné se replie ; null : rien à dire. */
-export function crossNote(status: CrossStatus | null | undefined): string | null {
-  if (status === "compte") return "Fondu simple : ce compte ne permet qu’une lecture à la fois.";
-  if (status === "pub") return "Fondu simple : les publicités empêchent le fondu enchaîné.";
-  if (status === "indisponible") return "Fondu simple : le second lecteur n’a pas pu démarrer.";
-  return null;
-}
-
 /** Ce que le pont reçoit : tout est déjà calculé, il n'a plus qu'à suivre la position. */
 export interface FadeConfig {
   quick: number;

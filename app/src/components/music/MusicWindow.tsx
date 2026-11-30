@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { animate, AnimatePresence, motion, useAnimationFrame, useMotionValue, useSpring, useTransform } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { DEFAULT_POSITION, FADE_MAX_S, cardAlbum, compactSize, crossNote, formatTime, loadPlaylist, lyricsLineAt, lyricsProgress, lyricsSynced, music, parseFade, parseLaunches, placeCard, positionAt, positionOf, pushLaunch, radioOf, seekBy, setTransitionFade, stepFade, transitionFade, upNext, type Album, type AlbumPage, type Artist, type ArtistCard, type ArtistPage, type ArtistRef, type CrossStatus, type FadeSettings, type Launch, type Lyrics, type MusicAction, type MusicState, type Playlist, type QueueItem, type Track } from "@/services/musicBox";
+import { DEFAULT_POSITION, FADE_MAX_S, cardAlbum, compactSize, formatTime, loadPlaylist, lyricsLineAt, lyricsProgress, lyricsSynced, music, parseFade, parseLaunches, placeCard, positionAt, positionOf, pushLaunch, radioOf, seekBy, setTransitionFade, stepFade, transitionFade, upNext, type Album, type AlbumPage, type Artist, type ArtistCard, type ArtistPage, type ArtistRef, type FadeSettings, type Launch, type Lyrics, type MusicAction, type MusicState, type Playlist, type QueueItem, type Track } from "@/services/musicBox";
 import { sound } from "@/services/sound";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Switch } from "@/components/ui/Switch";
@@ -168,8 +168,6 @@ export function MusicWindow() {
   /** Fondus entre les titres ; `fadeOld` : le plugin installé est trop ancien pour les faire. */
   const [fade, setFade] = useState<FadeSettings>(readFade);
   const [fadeOld, setFadeOld] = useState(false);
-  /** Fondu enchaîné : « ok », ou la raison du repli sur le fondu simple (rendue par le pont). */
-  const [cross, setCross] = useState<CrossStatus | null>(null);
   /** Suite automatique ; `autoplayOld` : le plugin installé ne la connaît pas (réglage caché). */
   const [autoplay, setAutoplay] = useState(readAutoplay);
   const [autoplayOld, setAutoplayOld] = useState(false);
@@ -263,17 +261,13 @@ export function MusicWindow() {
 
   // fondus entre les titres : réglés ici, faits par le pont (qui les garde pour continuer
   // panneau fermé) ; renvoyés dès qu'un titre YouTube Music joue, à chaque changement de réglage
-  // et de titre (le pont rend alors l'état du fondu enchaîné, qui peut s'être replié entre-temps)
+  // et de titre.
   const fadeTrack = youtube ? (n?.id ?? null) : null;
   useEffect(() => {
     if (!fadeTrack) return;
     let alive = true;
     music.fade(fade).then(
-      (r) => {
-        if (!alive) return;
-        setFadeOld(false);
-        setCross(r?.cross ?? null);
-      },
+      () => alive && setFadeOld(false),
       (e) => alive && e === "commande-inconnue" && setFadeOld(true),
     );
     return () => {
@@ -867,7 +861,6 @@ export function MusicWindow() {
                               current={n}
                               fade={fade}
                               fadeOld={fadeOld}
-                              crossNote={fade.seconds || Object.keys(fade.pairs).length ? crossNote(cross) : null}
                               autoplay={autoplayOld ? null : autoplay}
                               onAutoplay={changeAutoplay}
                               onFade={changeFade}
@@ -2357,7 +2350,7 @@ function FadeStepper({ value, own, label, autoFocus, onChange }: { value: number
   );
 }
 
-function QueueList({ items, current, fade, fadeOld, crossNote, autoplay, onAutoplay, onFade, onPlay, onRadio }: { items: QueueItem[]; current: MusicState["now"]; fade: FadeSettings; fadeOld: boolean; crossNote: string | null; autoplay: boolean | null; onAutoplay: (on: boolean) => void; onFade: (next: FadeSettings) => void; onPlay: (q: QueueItem) => void; onRadio?: () => void }) {
+function QueueList({ items, current, fade, fadeOld, autoplay, onAutoplay, onFade, onPlay, onRadio }: { items: QueueItem[]; current: MusicState["now"]; fade: FadeSettings; fadeOld: boolean; autoplay: boolean | null; onAutoplay: (on: boolean) => void; onFade: (next: FadeSettings) => void; onPlay: (q: QueueItem) => void; onRadio?: () => void }) {
   /** Titre dont on règle la transition (celle qui mène à lui). */
   const [editing, setEditing] = useState<string | null>(null);
   const shown = editing !== null && items.some((q) => q.videoId === editing) ? editing : null;
@@ -2378,9 +2371,11 @@ function QueueList({ items, current, fade, fadeOld, crossNote, autoplay, onAutop
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[0.9rem] font-bold">Fondu entre les titres</span>
-        <span className={`block text-[0.78rem] font-bold text-white/55 ${fadeOld || crossNote ? "" : "truncate"}`}>
-          {fadeOld ? "Mettez à jour le plugin Music in the Box (Paramètres › Plugins) pour régler les fondus." : (crossNote ?? "Le suivant démarre pendant que le titre finit")}
-        </span>
+        {fadeOld && (
+          <span className="block text-[0.78rem] font-bold text-white/55">
+            Mettez à jour le plugin Music in the Box (Paramètres › Plugins) pour régler les fondus.
+          </span>
+        )}
       </span>
       {!fadeOld && <FadeStepper value={fade.seconds} label="Fondu entre les titres" onChange={(v) => onFade({ ...fade, seconds: v ?? 0 })} />}
     </div>
@@ -2393,7 +2388,7 @@ function QueueList({ items, current, fade, fadeOld, crossNote, autoplay, onAutop
       data-autofocus={!items.length || undefined}
       whileTap={{ scale: 0.97 }}
       onClick={onRadio}
-      title="Remplace la file par des titres proches de celui-ci, sans fin"
+      title="Remplace la file d’attente"
       className="ibox-focusable tone-green flex w-full items-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--tone)_26%,transparent)] p-2 pr-4 text-left shadow-[inset_0_-3px_0_color-mix(in_srgb,var(--tone)_40%,transparent)] transition-colors [--ring-radius:1rem] hover:bg-[color-mix(in_srgb,var(--tone)_38%,transparent)]"
     >
       <span className="grid size-11 flex-none place-items-center rounded-xl bg-white/12">
@@ -2404,7 +2399,6 @@ function QueueList({ items, current, fade, fadeOld, crossNote, autoplay, onAutop
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[0.9rem] font-bold">Radio de ce titre</span>
-        <span className="block truncate text-[0.78rem] font-bold text-white/55">Des titres proches, à la suite, sans fin</span>
       </span>
     </motion.button>
   );
@@ -2419,7 +2413,6 @@ function QueueList({ items, current, fade, fadeOld, crossNote, autoplay, onAutop
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[0.9rem] font-bold">Lecture automatique</span>
-              <span className="block truncate text-[0.78rem] font-bold text-white/55">Des titres proches quand la file est finie</span>
             </span>
             <Switch checked={autoplay} onChange={onAutoplay} label="Lecture automatique" />
           </div>
