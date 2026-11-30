@@ -5,6 +5,8 @@
  * Le test src/i18n/coverage.test.ts signale tout texte français sans traduction.
  */
 export const EN: Record<string, string> = {
+  "Commande indisponible. Réessayez.": "Control unavailable. Try again.",
+  "YouTube Music n’a pas démarré la lecture. Réessayez.": "YouTube Music did not start playback. Try again.",
   "Recherche indisponible.": "Search unavailable.",
   "Réessayer": "Try again",
   "Réglage du volume impossible.": "Could not change the volume.",

@@ -1,5 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { compactSize, formatTime, sameTracks, moveFocus, placeCard, positionAt, positionOf, upNext, type MusicState, type QueueItem } from "./musicBox";
+import { playbackCommands, compactSize, formatTime, sameTracks, moveFocus, placeCard, positionAt, positionOf, upNext, type MusicState, type QueueItem } from "./musicBox";
+
+it("enchaîne les commandes de lecture malgré un refus", async () => {
+  const send = playbackCommands();
+  const order: string[] = [];
+  const refused = send(async () => {
+    order.push("next");
+    await Promise.resolve();
+    order.push("refus");
+    throw new Error("lecteur indisponible");
+  });
+  const pause = send(async () => { order.push("pause"); });
+  await expect(refused).rejects.toThrow("lecteur indisponible");
+  await pause;
+  expect(order).toEqual(["next", "refus", "pause"]);
+});
 
 const state = (playing: boolean): MusicState => ({
   at: 1_000,

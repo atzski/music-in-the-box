@@ -7,7 +7,7 @@
 
   var P = ytmParse;
   var results = {};
-  var VERSION = 15;
+  var VERSION = 16;
   /** Pages lues au plus pour une playlist (environ 100 titres par page). */
   var MAX_PAGES = 10;
 
@@ -1018,6 +1018,8 @@
   // pause et reprise : pendant un fondu enchaîné, l'écho suit le lecteur
   function pauseAll(p) {
     navigationRevision++;
+    if (navigationTarget) pauseDuringNavigationUntil = Date.now() + 8000;
+    navigationTarget = null;
     if (fade.hold && fade.hold.run) {
       fade.hold = null;
       fadeRelease(p);
@@ -1031,6 +1033,7 @@
   }
   function playAll(p) {
     userPaused = false;
+    pauseDuringNavigationUntil = 0;
     restoreVolume(p);
     p.playVideo();
     var ep = echo.job && echo.speaking ? echoPlayer() : null;
@@ -1043,6 +1046,8 @@
   function fadeThen(run, relative) {
     var p = player();
     navigationRevision++;
+    navigationTarget = null;
+    pauseDuringNavigationUntil = 0;
     rememberVolume(p);
     crossAbort();
     if (fade.hold && fade.hold.run) {
@@ -1189,7 +1194,7 @@
       if (st !== 0) { auto.ended = null; return; }
       if (!auto.ended || auto.ended.id !== id) { auto.ended = { id: id, at: Date.now() }; return; }
       // un court instant d'abord : si YouTube Music enchaîne de lui-même, le titre aura déjà changé
-      if (Date.now() - auto.ended.at > 900 && autoWanted() && auto.list && auto.list.id === id && !auto.list.used && !clientAhead()) {
+      if (Date.now() - auto.ended.at > 900 && !navigationTarget && autoWanted() && auto.list && auto.list.id === id && !auto.list.used && !clientAhead()) {
         auto.ended = null;
         advance(p);
       }
@@ -1214,6 +1219,9 @@
     var p = player(), m = navigator.mediaSession && navigator.mediaSession.metadata;
     fadeRecover(p);
     restoreVolume(p);
+    if (navigationTarget && p && p.getPlayerState && p.getPlayerState() === 1 && matchesTarget(p, navigationTarget)) {
+      navigationTarget = null;
+    }
     var art = m && m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : null;
     var data = p && p.getVideoData ? p.getVideoData() : {};
     if (cfg('LOGGED_IN')) refreshLike(data.video_id);
@@ -1251,6 +1259,27 @@
   }
   var navigationRevision = 0;
   var userPaused = false;
+  var navigationTarget = null;
+  var pauseDuringNavigationUntil = 0;
+  var controlledUnloadUntil = 0;
+
+  if (window.addEventListener) {
+    // Le pont est injecté avant les scripts de la page. Ce garde ne couvre que son repli
+    // vers /watch et expire si le navigateur n'effectue pas la navigation.
+    window.addEventListener('beforeunload', function (event) {
+      if (controlledUnloadUntil && Date.now() <= controlledUnloadUntil) {
+        controlledUnloadUntil = 0;
+        event.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  if (document.addEventListener) {
+    document.addEventListener('play', function (event) {
+      if (!userPaused || Date.now() >= pauseDuringNavigationUntil) return;
+      var p = player();
+      if (p && p.contains && p.contains(event.target)) p.pauseVideo();
+    }, true);
+  }
   function matchesTarget(p, want) {
     if (!p) return false;
     var now = p.getVideoData ? p.getVideoData().video_id : null;
@@ -1262,30 +1291,46 @@
   }
   function navigate(endpoint, href) {
     var revision = ++navigationRevision;
+    var want = endpoint.watchEndpoint || {};
+    navigationTarget = want;
     rememberVolume(player());
     var app = document.querySelector('ytmusic-app');
     if (app) app.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint: endpoint } }));
     restoreVolume(player());
     // Repli : rechargement complet si la navigation interne n'a rien donné.
-    var want = endpoint.watchEndpoint || {};
     setTimeout(function () {
       if (revision !== navigationRevision) return;
-      if (!app || !matchesTarget(player(), want)) location.href = href;
+      if (app && matchesTarget(player(), want)) return;
+      if (!/^\/watch\?/.test(href) || userPaused) return;
+      controlledUnloadUntil = Date.now() + 1000;
+      note('repli de navigation du lecteur');
+      location.href = href;
     }, 2500);
+    setTimeout(function () {
+      if (revision === navigationRevision) navigationTarget = null;
+    }, 8000);
   }
 
   // « Vidéo mise en pause. Continuer ? » : apparaît après une longue écoute sans interaction (dans
   // iBox, personne ne touche jamais cette page), souvent au démarrage d'un titre. Le bouton est
   // cliqué, et la lecture relancée si le clic n'a pas suffi (sauf pause demandée par l'utilisateur).
+  var answeredPrompt = null;
   setInterval(function () {
     var d = document.querySelector('ytmusic-you-there-renderer');
-    if (d && d.offsetParent !== null && !userPaused) {
+    if (!d || d.offsetParent === null) {
+      answeredPrompt = null;
+      return;
+    }
+    if (!userPaused && answeredPrompt !== d) {
       var b = d.querySelector('button, tp-yt-paper-button, yt-button-renderer');
+      if (!b) return;
+      answeredPrompt = d;
+      var revision = navigationRevision;
       note('« Vous écoutez toujours ? » : réponse donnée');
-      if (b) b.click();
+      b.click();
       setTimeout(function () {
         var p = player();
-        if (!userPaused && p && p.getPlayerState && p.getPlayerState() === 2 && Date.now() - echo.userPause > 3000) p.playVideo();
+        if (revision === navigationRevision && !userPaused && p && p.getPlayerState && p.getPlayerState() === 2 && Date.now() - echo.userPause > 3000) p.playVideo();
       }, 400);
     }
   }, 1000);
@@ -1347,7 +1392,13 @@
       var p = player();
       return !!a && !!p && matchesTarget(p, a) && p.getPlayerState && p.getPlayerState() === 1;
     },
-    toggle: function () { var p = needPlayer(); asked('lecture/pause'); if (p.getPlayerState() === 1) pauseAll(p); else playAll(p); return true; },
+    toggle: function () {
+      var p = needPlayer(), st = p.getPlayerState();
+      asked('lecture/pause');
+      if (!userPaused && (st === 1 || st === 3 || navigationTarget || (fade.hold && fade.hold.run))) pauseAll(p);
+      else playAll(p);
+      return true;
+    },
     play: function () { asked('lecture'); playAll(needPlayer()); return true; },
     pause: function () { asked('pause'); pauseAll(needPlayer()); return true; },
     // au bout de la file, « suivant » passe à la suite automatique (titres proches)

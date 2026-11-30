@@ -11,7 +11,7 @@ import { PadKeyboard } from "@/components/shell/PadKeyboard";
 import { input } from "@/input/InputController";
 import { useSettings } from "@/services/settings";
 import { Logo } from "./Logo";
-import { confirmPlayback, type PlaybackTarget } from "@/services/musicBox";
+import { confirmPlayback, playbackCommands, type PlaybackTarget } from "@/services/musicBox";
 
 const MINI_W = 380;
 /** Mode réduit : une barre fine, de taille fixe (la carte s'y anime d'un seul geste). */
@@ -154,6 +154,7 @@ export function MusicWindow() {
   const [error, setError] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
   const launchSequence = useRef(0);
+  const [sendPlayback] = useState(playbackCommands);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[] | null>(cachedPlaylists);
   const [listsError, setListsError] = useState<string | null>(null);
@@ -178,7 +179,6 @@ export function MusicWindow() {
   const [moving, setMoving] = useState<{ left: number; top: number } | null>(null);
   /** Sens de la dernière navigation (1 : on avance, -1 : on revient) : oriente les fondus. */
   const [dir, setDir] = useState<1 | -1>(1);
-  const busy = useRef(false);
   const volumeInFlight = useRef(false);
   const queuedVolume = useRef<number | undefined>(undefined);
   const card = useRef<HTMLElement>(null);
@@ -477,7 +477,7 @@ export function MusicWindow() {
         while (queuedVolume.current !== undefined) {
           const next = queuedVolume.current;
           queuedVolume.current = undefined;
-          await music.control(action, next);
+          await music.sendControl(action, next);
         }
       } catch {
         queuedVolume.current = undefined;
@@ -487,21 +487,18 @@ export function MusicWindow() {
       }
       return;
     }
-    if (busy.current) return;
-    if (action === "pause" || action === "toggle" || action === "next" || action === "prev") {
+    if (action === "play" || action === "pause" || action === "toggle" || action === "next" || action === "prev") {
       launchSequence.current++;
       setLaunching(false);
     }
-    busy.current = true;
+    const revision = launchSequence.current;
     setError(null);
     try {
-      setState(await music.control(action, value));
-    } catch (e) {
-      setError(typeof e === "string" ? e : "Action impossible.");
-    } finally {
-      busy.current = false;
+      await sendPlayback(() => music.sendControl(action, value));
+    } catch {
+      if (revision === launchSequence.current) setError("Commande indisponible. Réessayez.");
     }
-  }, []);
+  }, [sendPlayback]);
 
   // LB / RB : vue précédente / suivante ; en mode réduit, titre précédent / suivant
   useEffect(
@@ -529,7 +526,8 @@ export function MusicWindow() {
     setError(null);
     setLaunching(true);
     try {
-      await music.play(item);
+      await sendPlayback(() => music.play(item));
+      if (!active()) return;
       await confirmPlayback(item, active);
       if (!active()) return;
       // une playlist ou un album lancé sera proposé la prochaine fois que rien ne joue
@@ -545,24 +543,25 @@ export function MusicWindow() {
       setArtist(null);
       setAlbum(null);
     } catch {
-      if (active()) setError("Lecture impossible. Réessayez.");
+      if (active()) setError("YouTube Music n’a pas démarré la lecture. Réessayez.");
     } finally {
       if (active()) setLaunching(false);
     }
-  }, []);
+  }, [sendPlayback]);
   // titre de la file du lecteur : on y saute, la file (et ce qu'on y a ajouté) reste
   const playInQueue = useCallback(async (q: { queueIndex: number; videoId: string }) => {
     const id = ++launchSequence.current;
-    setLaunching(false);
+    setLaunching(true);
     sound.play("select");
     setError(null);
     try {
-      await music.queuePlay(q);
+      await sendPlayback(() => music.queuePlay(q));
+      if (id !== launchSequence.current) return;
+      await confirmPlayback({ videoId: q.videoId }, () => id === launchSequence.current);
       if (id !== launchSequence.current) return;
       history.current = [];
       setDir(-1);
       setView("mini");
-      window.setTimeout(() => void music.state().then(setState).catch(() => undefined), 1200);
     } catch (error) {
       if (id !== launchSequence.current) return;
       if (error === "file-modifiee") {
@@ -571,8 +570,10 @@ export function MusicWindow() {
           if (id === launchSequence.current) setQueue(items);
         }).catch(() => undefined);
       } else setError("Lecture impossible.");
+    } finally {
+      if (id === launchSequence.current) setLaunching(false);
     }
-  }, []);
+  }, [sendPlayback]);
 
   const openList = useCallback((list: Playlist) => {
     remember();
@@ -934,7 +935,7 @@ export function MusicWindow() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 8 }}
-                  className={`absolute right-5 bottom-5 left-5 rounded-xl px-3 py-2 text-[0.85rem] font-bold backdrop-blur-md ${error ? "bg-[#E8433A]/30" : "pointer-events-none bg-black/60"}`}
+                  className={`pointer-events-none absolute right-5 bottom-5 left-5 rounded-xl px-3 py-2 text-[0.85rem] font-bold backdrop-blur-md ${error ? "bg-[#692923]/95" : "bg-black/75"}`}
                   role="status"
                 >
                   {error || "Lancement de la lecture…"}
