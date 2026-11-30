@@ -1,5 +1,5 @@
 import { EASE as EASES, SPRING, TWEEN } from "@/motion/tokens";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { animate, AnimatePresence, motion, useAnimationFrame, useMotionValue, useSpring, useTransform } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -431,6 +431,10 @@ export function MusicWindow() {
       return;
     }
     const scroller = pane?.querySelector<HTMLElement>("[data-music-scroll]");
+    if (scroller && tries > 0 && at.scroll > scroller.scrollHeight - scroller.clientHeight + 1 && pane?.querySelector("[data-playlist-loading]")) {
+      requestAnimationFrame(() => restore(at, tries - 1));
+      return;
+    }
     if (scroller) scroller.scrollTop = at.scroll;
     const el = pane && at.focus >= 0 ? input.focusables().filter((e) => pane.contains(e))[at.focus] : undefined;
     if (el) input.focus(el, { instant: true });
@@ -573,9 +577,12 @@ export function MusicWindow() {
     remember();
     setDir(1);
     // déjà ouverte : affichée tout de suite, puis relue (titres aimés ou retirés entre-temps)
-    setDetail({ list, tracks: cachedTracks.get(list.id) ?? null });
-    const show = (tracks: Track[]) => setDetail((d) => (d?.list.id === list.id ? { list, tracks } : d));
-    fetchTracks(list.id, show).catch(() => setDetail((d) => (d?.list.id === list.id ? { list, tracks: d.tracks ?? [] } : d)));
+    const cached = cachedTracks.get(list.id) ?? null;
+    setDetail({ list, tracks: cached });
+    const show = (tracks: Track[]) => setDetail((d) => (d?.list.id === list.id && d.tracks !== tracks ? { list, tracks } : d));
+    fetchTracks(list.id, cached ? undefined : show).then(show, () => {
+      setDetail((d) => (d?.list.id === list.id && d.tracks === null ? { list, tracks: [] } : d));
+    });
   }, [remember]);
 
   /** Fiche d'artiste ; Retour ramène à l'écran d'où on l'a ouverte. */
@@ -901,7 +908,7 @@ export function MusicWindow() {
                               />
                             )
                           ) : detail ? (
-                            <PlaylistDetail detail={detail} current={n} onPlay={play} />
+                            <PlaylistDetail detail={detail} currentId={youtube ? n?.id : undefined} playing={!!n?.playing} onPlay={play} />
                           ) : listsError ? (
                             <p className="py-10 text-center text-[0.9rem] font-bold text-white/55">{listsError}</p>
                           ) : !playlists ? (
@@ -1825,11 +1832,11 @@ function Marquee({ text, className = "", center }: { text: string; className?: s
   );
 }
 
-function Thumb({ src, fill, size, round }: { src: string | null; fill?: boolean; size?: number; round?: boolean }) {
+function Thumb({ src, fill, size, round, lazy }: { src: string | null; fill?: boolean; size?: number; round?: boolean; lazy?: boolean }) {
   const style = fill ? undefined : { width: size, height: size };
   const cls = fill ? "size-full" : `flex-none ${round ? "rounded-full" : "rounded-xl"}`;
   return src ? (
-    <img src={src} alt="" draggable={false} className={`${cls} object-cover`} style={style} />
+    <img src={src} alt="" draggable={false} loading={lazy ? "lazy" : undefined} decoding={lazy ? "async" : undefined} className={`${cls} object-cover`} style={style} />
   ) : (
     <div className={`${cls} grid place-items-center bg-white/8 text-white/40`} style={style}>
       <Icon name="sound" size="40%" />
@@ -1844,11 +1851,12 @@ function Thumb({ src, fill, size, round }: { src: string | null; fill?: boolean;
  * souris d'un clic, au clavier et à la manette par → depuis la ligne (puis ← → entre les noms,
  * ↑ ↓ pour en sortir). Le reste de la ligne lance le titre.
  */
-function Row({ title, artist, artists, duration, thumbnail, index, current, playing, first, round, onClick }: { title: string; artist: string; artists?: ArtistRef[]; duration?: string | null; thumbnail: string | null; index: number; current?: boolean; playing?: boolean; first?: boolean; round?: boolean; onClick: () => void }) {
+function Row({ title, artist, artists, duration, thumbnail, index, current, playing, first, round, lazy, onClick }: { title: string; artist: string; artists?: ArtistRef[]; duration?: string | null; thumbnail: string | null; index: number; current?: boolean; playing?: boolean; first?: boolean; round?: boolean; lazy?: boolean; onClick: () => void }) {
   const open = useContext(ArtistOpen);
   const linked = !!open && !!artists?.some((a) => a.id);
+  const Item = lazy ? "div" : motion.div;
   return (
-    <motion.div
+    <Item
       role="button"
       tabIndex={0}
       data-focusable
@@ -1870,18 +1878,17 @@ function Row({ title, artist, artists, duration, thumbnail, index, current, play
           else input.dispatch(e.key === "ArrowRight" ? "right" : "left");
         }
       }}
-      {...rise(index)}
-      whileTap={{ scale: 0.98 }}
+      {...(!lazy && { ...rise(index), whileTap: { scale: 0.98 } })}
       className={`ibox-focusable flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors [--ring-radius:1rem] ${current ? "bg-white/12" : "hover:bg-white/10"}`}
     >
-      <Thumb src={thumbnail} size={44} round={round} />
+      <Thumb src={thumbnail} size={44} round={round} lazy={lazy} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[0.9rem] font-bold">{title}</div>
         {artist && <ArtistLine artists={artists} text={artist} inner className="truncate text-[0.78rem] font-bold text-white/50" />}
       </div>
       {current && <Equalizer playing={!!playing} />}
       {duration && <span className="flex-none text-[0.75rem] font-bold tracking-[-0.04em] text-white/45 tabular-nums">{duration}</span>}
-    </motion.div>
+    </Item>
   );
 }
 
@@ -2055,27 +2062,38 @@ function DetailHeader({ image, round, title, subtitle, onPlay, playLabel }: { im
 
 type PlayItem = (i: { videoId?: string; playlistId?: string; index?: number }, memo?: Launch) => void;
 
-function PlaylistDetail({ detail, current, onPlay }: { detail: { list: Playlist; tracks: Track[] | null }; current: MusicState["now"]; onPlay: PlayItem }) {
-  const { list, tracks } = detail;
+const PlaylistTrack = memo(function PlaylistTrack({ track, index, current, playing, launch, onPlay }: { track: Track; index: number; current: boolean; playing: boolean; launch: Launch; onPlay: PlayItem }) {
+  const lazy = index >= 12;
+  return (
+    <div className={lazy ? "[contain-intrinsic-block-size:auto_calc(44px_+_1rem)] [content-visibility:auto]" : undefined}>
+      <TrackRow videoId={track.videoId} index={index} title={track.title} artist={track.artist} artists={track.artists} duration={track.duration} thumbnail={track.thumbnail} current={current} playing={playing} lazy={lazy} onClick={() => onPlay({ videoId: track.videoId, playlistId: launch.playlistId, index }, launch)} />
+    </div>
+  );
+});
+
+const PlaylistDetail = memo(function PlaylistDetail({ detail, currentId, playing, onPlay }: { detail: { list: Playlist; tracks: Track[] | null }; currentId: string | undefined; playing: boolean; onPlay: PlayItem }) {
+  const { list } = detail;
+  const tracks = useDeferredValue(detail.tracks, (detail.tracks?.length ?? 0) > 48 ? null : detail.tracks);
+  const launch = useMemo(() => launchOf(list), [list]);
   return (
     <>
-      <DetailHeader image={list.thumbnail} title={list.title} subtitle={list.subtitle} playLabel="Lire la playlist" onPlay={() => onPlay({ playlistId: list.playlistId }, launchOf(list))} />
+      <DetailHeader image={list.thumbnail} title={list.title} subtitle={list.subtitle} playLabel="Lire la playlist" onPlay={() => onPlay({ playlistId: list.playlistId }, launch)} />
       <Scroll>
-        <div className="mt-2 flex flex-col gap-0.5">
+        <div data-playlist-loading={tracks === null || undefined} className="mt-2 flex flex-col gap-0.5">
           {tracks === null ? (
             <Loading />
           ) : tracks.length === 0 ? (
             <p className="py-6 text-center text-[0.9rem] font-bold text-white/55">Aucun titre à afficher.</p>
           ) : (
             tracks.map((t, i) => (
-              <TrackRow key={t.videoId} videoId={t.videoId} index={i} title={t.title} artist={t.artist} artists={t.artists} duration={t.duration} thumbnail={t.thumbnail} current={current?.source === "youtube" && current.id === t.videoId} playing={!!current?.playing} onClick={() => onPlay({ videoId: t.videoId, playlistId: list.playlistId, index: i }, launchOf(list))} />
+              <PlaylistTrack key={`${i}-${t.videoId}`} track={t} index={i} current={currentId === t.videoId} playing={playing && currentId === t.videoId} launch={launch} onPlay={onPlay} />
             ))
           )}
         </div>
       </Scroll>
     </>
   );
-}
+});
 
 /** Fiche d'artiste ouverte, avec tous ses titres une fois lus, et l'artiste d'où l'on vient. */
 type ArtistView = {
