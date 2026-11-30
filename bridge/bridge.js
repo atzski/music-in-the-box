@@ -7,7 +7,7 @@
 
   var P = ytmParse;
   var results = {};
-  var VERSION = 16;
+  var VERSION = 17;
   /** Pages lues au plus pour une playlist (environ 100 titres par page). */
   var MAX_PAGES = 10;
 
@@ -320,6 +320,7 @@
       ms.setActionHandler = function (action, handler) {
         if (typeof handler !== 'function') return set(action, handler);
         return set(action, function (details) {
+          if (action === 'pause') watchMain.systemPause = Date.now();
           note('ordre du système : ' + action + (details && details.seekTime != null ? ' à ' + Number(details.seekTime).toFixed(1) : ''));
           return handler.apply(this, arguments);
         });
@@ -339,6 +340,7 @@
   // Repli automatique sur le fondu simple : cadre impossible, publicités dans l'écho, ou compte
   // qui met une lecture en pause quand l'autre démarre (« utilisé à un autre endroit »).
   var ECHO_KEY = 'ibox.fade.echo', ECHO_PREP = 12000, ECHO_IDLE = 180000, ECHO_RETRY = 86400000;
+  var SYSTEM_PAUSE_WINDOW = 6000;
   // fondu enchaîné interrompu (déplacement, écho arrêté trop tôt) : l'écho s'éteint et le titre en
   // cours rejoint son plein volume en courbe, sur ces durées (ms), jamais d'un saut
   var CROSS_ABORT = 800, CROSS_RECOVER = 1000;
@@ -354,6 +356,7 @@
     norm: 1,        // volume de la balise / volume du lecteur, pour le titre en cours
     lat: 0.5,       // temps (s) entre « suivant » et le son du nouveau titre, appris à chaque fondu
     failed: null,   // raison du repli : 'compte', 'pub', 'indisponible'
+    retryAt: 0,
     ads: 0,
     userPause: 0,   // dernière pause demandée par l'utilisateur
     route: null,    // son de l'écho par Web Audio : {ctx, gain, el, win}
@@ -363,9 +366,19 @@
     var s = null;
     try { s = JSON.parse(stored(ECHO_KEY) || 'null'); } catch (e) { s = null; }
     // un compte ou des publicités qui empêchaient l'écho : on réessaie au bout d'un jour
-    if (s && typeof s.reason === 'string' && Date.now() - Number(s.at) < ECHO_RETRY) echo.failed = s.reason;
-    else store(ECHO_KEY, null);
+    if (s && (s.reason === 'pub' || (s.reason === 'compte' && s.version === 2)) && Number(s.at) + ECHO_RETRY > Date.now()) {
+      echo.failed = s.reason;
+      echo.retryAt = Number(s.at) + ECHO_RETRY;
+    } else store(ECHO_KEY, null);
   })();
+  function recentSystemPause(now) {
+    return watchMain.systemPause != null && now - watchMain.systemPause < SYSTEM_PAUSE_WINDOW;
+  }
+  function rememberEchoFailure(reason, now) {
+    echo.failed = reason;
+    echo.retryAt = now + ECHO_RETRY;
+    store(ECHO_KEY, JSON.stringify({ reason: reason, at: now, version: 2 }));
+  }
   function riseAt(x) {
     if (!(x > 0)) return 0;
     if (x >= 1) return 1;
@@ -536,7 +549,7 @@
   function echoFail(reason, keep) {
     note('écho : repli sur le fondu simple (' + reason + ')');
     echo.failed = reason;
-    if (keep) store(ECHO_KEY, JSON.stringify({ reason: reason, at: Date.now() }));
+    if (keep) rememberEchoFailure(reason, Date.now());
     echoStop(true);
   }
   // volume de l'écho pour un gain ``g`` : celui de l'utilisateur, à la normalisation du titre près
@@ -617,6 +630,12 @@
   // fondu simple garde la main (pas de fondu enchaîné en cours).
   function crossStep(p, st, id, pos, dur, now) {
     var cfg = fade.cfg, j = echo.job;
+    if (echo.retryAt && now >= echo.retryAt) {
+      echo.failed = null;
+      echo.retryAt = 0;
+      echo.ads = 0;
+      store(ECHO_KEY, null);
+    }
     if (st === 1 || st === 3) echo.used = now;
     // repli décidé en plein fondu : le titre en cours finit d'abord de remonter (plus bas)
     var finishing = j && (j.phase === 'cross' || j.phase === 'abort') && j.recover;
@@ -691,11 +710,18 @@
       }
       if (st === 2) {
         if (now - echo.userPause < 2000) { echoStop(false); return null; }
+        if (recentSystemPause(now)) { echoStop(false); return null; }
         // le lecteur s'est mis en pause tout seul quand l'écho a démarré : le compte n'accepte
         // qu'une lecture à la fois. La musique repart, le fondu simple prend le relais.
         if (j.started) { echoFail('compte', true); p.playVideo(); return null; }
       }
-      if (es === 2 && j.started) { echoFail('compte', true); return null; }
+      if (es === 2 && j.started) {
+        if (recentSystemPause(now)) {
+          echo.skip = { id: id, since: fade.since };
+          echoStop(false);
+        } else echoFail('compte', true);
+        return null;
+      }
       if (!echoRouted() && !echoRoute()) { echo.skip = { id: id, since: fade.since }; note('écho : son non branché, fondu simple'); echoStop(false); return null; }
       echoGain(0, true);
       if (es === 1) {
@@ -815,10 +841,10 @@
     if (echo.speaking) {
       var x = j.S ? Math.max(0, (et - j.et0) / j.S) : 0;
       if (es === 2 && st !== 2 && now - echo.userPause > 2000) {
-        // le compte a mis l'écho en pause : repli durable, mais le titre en cours remonte en courbe
-        echo.failed = 'compte';
-        store(ECHO_KEY, JSON.stringify({ reason: 'compte', at: now }));
-        crossRecover(j, now, 'mis en pause par le compte');
+        // Une pause du système pendant la transition ne prouve pas une limite du compte.
+        var systemPause = recentSystemPause(now);
+        if (!systemPause) rememberEchoFailure('compte', now);
+        crossRecover(j, now, systemPause ? 'pause système pendant le fondu' : 'mis en pause par le compte');
       } else if (x >= 0.98) echoHalt();
       // un peu avant la fin du fichier : arrêté avant que YouTube ne fasse quoi que ce soit après
       else if (es === 0 || et >= j.end - 0.3 || (es === 3 && now - (j.stall || (j.stall = now)) > 2000)) {
