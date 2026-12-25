@@ -2,8 +2,8 @@ import { motion } from "motion/react";
 import logo from "../../../../logo.png";
 
 /**
- * Logo Music in the Box : la boîte rouge ouverte avec le bouton de YouTube Music (image du
- * créateur, réduite à 128 px). Elle apparaît d'un rebond et bouge à peine pendant la lecture.
+ * Logo de Musique : une croche en gel corail avec les yeux de la mascotte de Kame (source :
+ * `docs/design/musique` de Kame). Elle apparaît d'un rebond et bouge à peine pendant la lecture.
  */
 export function Logo({ size = 36, playing, still }: { size?: number; playing?: boolean; still?: boolean }) {
   return (
