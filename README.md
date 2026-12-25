@@ -8,13 +8,13 @@
 
 Control YouTube Music without leaving your game. One shortcut and a small glass panel slides in over the action; press it again and you are back in the fight.
 
-<a href="https://github.com/atzski/ibox/releases/latest"><strong>Get Kame</strong></a> · then <strong>Settings › Plugins › Music</strong>
+<a href="https://github.com/atzski/Kame"><strong>Get Kame</strong></a> · then <strong>Settings › Plugins › Music</strong>
 
 <sub>No Kame? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Download the standalone app</a> for Windows.</sub>
 
 <sub>Kame was called iBox, and Music was called Music in the Box: some downloads still have the old names.</sub>
 
-Windows 10 and 11 · Free and open source · A plugin for <a href="https://github.com/atzski/ibox">Kame</a>
+Windows 10 and 11 · Free and open source · A plugin for <a href="https://github.com/atzski/Kame">Kame</a>
 
 <sub>English · <a href="README.fr.md">Français</a></sub>
 

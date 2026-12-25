@@ -8,13 +8,13 @@
 
 Pilotez YouTube Music sans quitter votre partie. Un raccourci, et un petit panneau de verre glisse par-dessus l'action ; encore une fois, et vous revoilà dans le combat.
 
-<a href="https://github.com/atzski/ibox/releases/latest"><strong>Télécharger Kame</strong></a> · puis <strong>Paramètres › Plugins › Musique</strong>
+<a href="https://github.com/atzski/Kame"><strong>Télécharger Kame</strong></a> · puis <strong>Paramètres › Plugins › Musique</strong>
 
 <sub>Pas de Kame ? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Téléchargez l'app autonome</a> pour Windows.</sub>
 
 <sub>Kame s'appelait iBox, et Musique s'appelait Music in the Box : certains téléchargements gardent les anciens noms.</sub>
 
-Windows 10 et 11 · Gratuit et open source · Un plugin pour <a href="https://github.com/atzski/ibox">Kame</a>
+Windows 10 et 11 · Gratuit et open source · Un plugin pour <a href="https://github.com/atzski/Kame">Kame</a>
 
 <sub><a href="README.md">English</a> · Français</sub>
 
