@@ -7,7 +7,7 @@
 
   var P = ytmParse;
   var results = {};
-  var VERSION = 18;
+  var VERSION = 19;
   /** Pages lues au plus pour une playlist (environ 100 titres par page). */
   var MAX_PAGES = 10;
 
@@ -1306,14 +1306,25 @@
       if (p && p.contains && p.contains(event.target)) p.pauseVideo();
     }, true);
   }
+  // la file de la page vient-elle de cette liste ? Radio du titre en cours : YouTube Music remplit
+  // la file sans relancer le titre, et son lecteur garde l'ancienne liste.
+  function queueFrom(list) {
+    var c = clientQueue();
+    return !!c && c.items.some(function (item) {
+      var r = P.panelVideo(item), w = r && r.navigationEndpoint && r.navigationEndpoint.watchEndpoint;
+      return !!w && w.playlistId === list;
+    });
+  }
+  // La demande a-t-elle abouti ? Un « non » recharge la page (voir `navigate`), donc coupe le son.
+  // Pas de comparaison de position : `getPlaylistIndex()` vaut toujours 0 ici (mesuré le
+  // 25/12/2026) ; tout titre lancé au milieu d'une liste jouait 2 s, se coupait, puis repartait.
   function matchesTarget(p, want) {
     if (!p) return false;
     var now = p.getVideoData ? p.getVideoData().video_id : null;
-    var list = p.getPlaylistId ? p.getPlaylistId() : null;
-    var index = p.getPlaylistIndex ? p.getPlaylistIndex() : null;
-    return !!now && (!want.videoId || now === want.videoId)
-      && (!want.playlistId || list === String(want.playlistId).replace(/^VL/, ''))
-      && (typeof want.index !== 'number' || index == null || index === want.index);
+    if (!now || (want.videoId && now !== want.videoId)) return false;
+    if (!want.playlistId) return true;
+    var list = String(want.playlistId).replace(/^VL/, '');
+    return (p.getPlaylistId ? p.getPlaylistId() : null) === list || queueFrom(list);
   }
   function navigate(endpoint, href) {
     var revision = ++navigationRevision;

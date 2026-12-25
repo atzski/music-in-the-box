@@ -9,11 +9,13 @@ function playerPage(storage = new Map<string, string>()) {
   const windowListeners = new Map<string, (event: { stopImmediatePropagation(): void }) => void>();
   const documentListeners = new Map<string, ((event: { target: unknown }) => void)[]>();
   const location = { hostname: "music.youtube.com", href: "/watch?v=seed" };
-  const media = { videoId: "seed", playlistId: null as string | null, volume: 23, state: 1 };
+  const media = { videoId: "seed", playlistId: null as string | null, volume: 23, state: 1, queue: null as object[] | null };
   const writes: number[] = [];
   const player = {
     getVideoData: () => ({ video_id: media.videoId }),
     getPlaylistId: () => media.playlistId,
+    // YouTube Music charge ses titres un par un : son lecteur annonce toujours 0
+    getPlaylistIndex: () => 0,
     getPlayerState: () => media.state,
     getCurrentTime: () => 10,
     getDuration: () => 200,
@@ -32,13 +34,13 @@ function playerPage(storage = new Map<string, string>()) {
     body: { querySelector: () => null, getAttribute: () => null },
     querySelectorAll: () => [],
     getElementById: () => player,
-    querySelector: (selector: string) => selector === "ytmusic-app" ? app : null,
+    querySelector: (selector: string) => selector === "ytmusic-app" ? app : selector === "ytmusic-player-queue" && media.queue ? { queue: { getItems: () => media.queue, getCurrentItemIndex: () => 0 } } : null,
   };
   const context = runInNewContext(
     `window.top = window;${source};window.__ibox`,
     {
       window: { addEventListener: windowListeners.set.bind(windowListeners) },
-      document, location, navigator: {}, ytmParse: {},
+      document, location, navigator: {}, ytmParse: { panelVideo: (item: object) => item },
       localStorage: {
         getItem: (key: string) => storage.get(key) ?? null,
         setItem: (key: string, value: string) => storage.set(key, value),
@@ -97,6 +99,29 @@ describe("transition de lecture du pont distribué", () => {
     page.flush();
     expect(page.location.href).toBe("/watch?v=seed&list=RDAMVMseed");
     page.media.playlistId = radio.playlistId;
+    expect(page.command("playbackTarget", radio).ok).toBe(true);
+  });
+
+  it("ne recharge pas la page quand un titre au milieu d’une playlist joue déjà", () => {
+    const page = playerPage();
+    const fifth = { videoId: "cinq", playlistId: "PLalbum", index: 4 };
+    page.app.dispatchEvent = () => { Object.assign(page.media, { videoId: "cinq", playlistId: "PLalbum" }); };
+    expect(page.command("playItem", fifth).ok).toBe(true);
+    page.flush();
+    expect(page.location.href).toBe("/watch?v=seed");
+    expect(page.command("playbackTarget", fifth).ok).toBe(true);
+  });
+
+  it("ne recharge pas la page quand la radio du titre en cours a rempli la file", () => {
+    const page = playerPage();
+    const entry = (videoId: string, playlistId?: string) => ({ videoId, navigationEndpoint: { watchEndpoint: { videoId, playlistId } } });
+    page.media.queue = [entry("seed")];
+    // la lecture continue : seule la file change, le lecteur n’annonce pas la nouvelle liste
+    page.app.dispatchEvent = () => { page.media.queue = [entry("seed"), entry("proche", radio.playlistId)]; };
+    expect(page.command("playbackTarget", radio).ok).toBe(false);
+    page.command("playItem", radio);
+    page.flush();
+    expect(page.location.href).toBe("/watch?v=seed");
     expect(page.command("playbackTarget", radio).ok).toBe(true);
   });
 
