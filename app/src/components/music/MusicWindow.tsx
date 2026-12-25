@@ -788,7 +788,7 @@ export function MusicWindow() {
     } catch (e) {
       if (e === "commande-inconnue") {
         setQueueOld(true);
-        setError("Mettez à jour le plugin Music in the Box (Paramètres › Plugins) pour ajouter des titres à la file.");
+        setError("Mettez à jour le plugin Musique (Paramètres › Plugins) pour ajouter des titres à la file.");
       } else setError("Ajout à la file impossible.");
       return false;
     }
@@ -813,7 +813,7 @@ export function MusicWindow() {
           <motion.section
             key="card"
             ref={card}
-            aria-label="Music in the Box"
+            aria-label="Musique"
             initial={{ opacity: 0, scale: 0.94, y: -20, left: place.left, top: place.top, width: W, height: H, borderRadius: compact ? 24 : 32 }}
             animate={{ opacity: 1, scale: 1, y: 0, left: place.left, top: place.top, width: W, height: H, borderRadius: compact ? 24 : 32 }}
             exit={{ opacity: 0, scale: 0.96, y: -14, transition: { duration: 0.2, ease: EASE } }}
@@ -2391,7 +2391,7 @@ function QueueList({ items, current, fade, fadeOld, autoplay, onAutoplay, onFade
         <span className="block truncate text-[0.9rem] font-bold">Fondu entre les titres</span>
         {fadeOld && (
           <span className="block text-[0.78rem] font-bold text-white/55">
-            Mettez à jour le plugin Music in the Box (Paramètres › Plugins) pour régler les fondus.
+            Mettez à jour le plugin Musique (Paramètres › Plugins) pour régler les fondus.
           </span>
         )}
       </span>
@@ -2513,7 +2513,7 @@ function QueueList({ items, current, fade, fadeOld, autoplay, onAutoplay, onFade
 function LyricsView({ entry, hasTrack, trackKey, durationMs, live, onSeek }: { entry: LyricsEntry | undefined; hasTrack: boolean; trackKey: string; durationMs: number; live: () => number; onSeek: (ms: number) => void }) {
   if (!hasTrack) return <LyricsNote title="Aucun titre en cours" body="Lancez un titre sur YouTube Music : ses paroles s’afficheront ici." />;
   if (entry === undefined) return <Loading />;
-  if (entry === "old") return <LyricsNote title="Paroles indisponibles" body="Mettez à jour le plugin Music in the Box (Paramètres › Plugins) pour afficher les paroles." />;
+  if (entry === "old") return <LyricsNote title="Paroles indisponibles" body="Mettez à jour le plugin Musique (Paramètres › Plugins) pour afficher les paroles." />;
   if (entry === "error") return <LyricsNote title="Paroles indisponibles" body="YouTube Music n’a pas répondu. Réessayez dans un instant." />;
   if (!entry) return <LyricsNote title="Pas de paroles pour ce titre" body="YouTube Music n’en propose pas : c’est souvent le cas des morceaux instrumentaux." />;
   return <LyricsScroller key={trackKey} lyrics={entry} durationMs={durationMs} live={live} onSeek={onSeek} />;

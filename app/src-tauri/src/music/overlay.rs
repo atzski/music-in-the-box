@@ -229,7 +229,7 @@ fn window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         return Some(w);
     }
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        .title("Music in the Box")
+        .title(crate::app_name(app))
         .decorations(false)
         .transparent(true)
         .shadow(false)

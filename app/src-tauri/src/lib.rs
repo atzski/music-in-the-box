@@ -33,7 +33,7 @@ pub fn open_settings(app: &AppHandle) {
                 return;
             }
             let built = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("index.html".into()))
-                .title("Music in the Box")
+                .title(app_name(&app))
                 .inner_size(760.0, 820.0)
                 .min_inner_size(620.0, 560.0)
                 .center()
@@ -64,6 +64,11 @@ async fn app_quit(app: AppHandle) {
 }
 
 /// Textes du menu de la zone de notification : (ouvrir le lecteur, réglages, quitter).
+/// Nom affiché de l'application (l'identifiant et le nom d'installation ne changent pas).
+pub fn app_name(app: &AppHandle) -> &'static str {
+    if prefs::lang(app) == "fr" { "Musique" } else { "Music" }
+}
+
 fn tray_texts(lang: &str) -> [&'static str; 3] {
     if lang == "fr" {
         ["Ouvrir le lecteur", "Réglages", "Quitter"]
@@ -91,6 +96,12 @@ async fn app_lang_set(app: AppHandle, lang: Option<String>) {
             let _ = item.set_text(text);
         }
     }
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(format!("{} (Alt+C)", app_name(&app))));
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_title(app_name(&app));
+    }
     // seulement l'interface : la fenêtre cachée de YouTube Music garde sa lecture
     for label in ["main", "music"] {
         if let Some(w) = app.get_webview_window(label) {
@@ -107,7 +118,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&player, &settings, &PredefinedMenuItem::separator(app)?, &quit])?;
     app.manage(TrayItems([player.clone(), settings.clone(), quit.clone()]));
     let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip("Music in the Box (Alt+C)")
+        .tooltip(format!("{} (Alt+C)", app_name(app)))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {

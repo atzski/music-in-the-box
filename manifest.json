@@ -1,11 +1,13 @@
 {
   "id": "music-in-the-box",
-  "name": "Music in the Box",
+  "name": "Music",
   "version": "1.0.17",
   "author": { "name": "atzski", "username": "atzski" },
   "description": "Control YouTube Music on top of your games: playlists, search, lyrics, radio and crossfades, from the keyboard or a controller.",
   "i18n": {
-    "fr": { "description": "Pilotez YouTube Music par-dessus vos parties : playlists, recherche, paroles, radio et fondus enchaînés, au clavier ou à la manette." }
+    "fr": { "name": "Musique", "description": "Pilotez YouTube Music par-dessus vos parties : playlists, recherche, paroles, radio et fondus enchaînés, au clavier ou à la manette." },
+    "ja": { "name": "音楽" },
+    "pt": { "name": "Música" }
   },
   "ibox": ">=1.0.5",
   "platforms": ["windows"],

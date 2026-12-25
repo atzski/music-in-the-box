@@ -49,7 +49,7 @@ export function SettingsWindow() {
       <header className="mb-6 flex items-center gap-4">
         <Logo size={64} still />
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-[1.7rem] leading-tight text-ink">Music in the Box</h1>
+          <h1 className="font-display text-[1.7rem] leading-tight text-ink">Musique</h1>
           <p className="text-[0.9rem] font-semibold text-ink-soft">
             YouTube Music par-dessus vos jeux. {version && <span>{`Version ${version}`}</span>}
           </p>
@@ -76,7 +76,7 @@ export function SettingsWindow() {
         <Row label="Sons de l’interface" note="Petits sons quand on navigue dans le lecteur.">
           <Toggle checked={sounds} onChange={(v) => set("soundEnabled", v)} label="Sons de l’interface" />
         </Row>
-        <Row label="Quitter Music in the Box" note="Fermer cette fenêtre laisse l’app dans la zone de notification. Quitter arrête aussi YouTube Music.">
+        <Row label="Quitter Musique" note="Fermer cette fenêtre laisse l’app dans la zone de notification. Quitter arrête aussi YouTube Music.">
           <Button icon="power" tone="red" onClick={() => void invoke("app_quit").catch(() => undefined)}>
             Quitter
           </Button>

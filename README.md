@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="logo.png" width="140" alt="Music in the Box">
+<img src="logo.png" width="140" alt="Music">
 
-# Music in the Box
+# Music
 
 ### Your music, on top of your game.
 
 Control YouTube Music without leaving your game. One shortcut and a small glass panel slides in over the action; press it again and you are back in the fight.
 
-<a href="https://github.com/atzski/ibox/releases/latest"><strong>Get Kame</strong></a> · then <strong>Settings › Plugins › Music in the Box</strong>
+<a href="https://github.com/atzski/ibox/releases/latest"><strong>Get Kame</strong></a> · then <strong>Settings › Plugins › Music</strong>
 
 <sub>No Kame? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Download the standalone app</a> for Windows.</sub>
 
-<sub>Kame was called iBox. Until the new version is out, the download still has the old name.</sub>
+<sub>Kame was called iBox, and this plugin was called Music in the Box. Until the new versions are out, the downloads still have the old names.</sub>
 
 Windows 10 and 11 · Free and open source · A plugin for <a href="https://github.com/atzski/ibox">Kame</a>
 
@@ -20,7 +20,7 @@ Windows 10 and 11 · Free and open source · A plugin for <a href="https://githu
 
 <br>
 
-<img src="docs/media/hero.webp" width="100%" alt="The Music in the Box panel opening on top of a night city in Cyberpunk 2077, then skipping to the next song and closing again: cover, title, progress bar, playback controls, volume and the four tabs">
+<img src="docs/media/hero.webp" width="100%" alt="The Music panel opening on top of a night city in Cyberpunk 2077, then skipping to the next song and closing again: cover, title, progress bar, playback controls, volume and the four tabs">
 
 </div>
 
@@ -71,7 +71,7 @@ Every package is signed by its publisher, and Kame checks the signature before i
 
 ## Without Kame: the standalone app
 
-Don't use Kame? Music in the Box also exists as a small Windows app of its own: the same panel, the same YouTube Music bridge, nothing else around it.
+Don't use Kame? Music also exists as a small Windows app of its own: the same panel, the same YouTube Music bridge, nothing else around it.
 
 1. Download `Music.in.the.Box_<version>_x64-setup.exe` from the [latest release](https://github.com/atzski/music-in-the-box/releases/latest) and run it (no administrator rights needed).
 2. The app waits in the notification area. **Alt+C**, or **View + Y** held on a controller, opens the panel over your game; the same again closes it.
@@ -116,4 +116,4 @@ npx tauri build   # installer in app/src-tauri/target/release/bundle/nsis/
 
 To try a package without publishing it, point Kame to a local catalog with `IBOX_PLUGINS_CATALOG` (see `docs/PLUGINS.md` in Kame).
 
-<sub>Music in the Box is not affiliated with YouTube or Google. Made by <a href="https://github.com/atzski">atzski</a>.</sub>
+<sub>Music is not affiliated with YouTube or Google. Made by <a href="https://github.com/atzski">atzski</a>.</sub>

@@ -48,7 +48,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     }
     let url = WebviewUrl::External(HOME.parse().ok()?);
     let w = WebviewWindowBuilder::new(app, LABEL, url)
-        .title("Music in the Box - YouTube Music")
+        .title(format!("{} - YouTube Music", crate::app_name(app)))
         .inner_size(1100.0, 780.0)
         .center()
         .visible(false)
