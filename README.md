@@ -8,11 +8,13 @@
 
 Control YouTube Music without leaving your game. One shortcut and a small glass panel slides in over the action; press it again and you are back in the fight.
 
-<a href="https://github.com/atzski/ibox/releases/latest"><strong>Get iBox</strong></a> · then <strong>Settings › Plugins › Music in the Box</strong>
+<a href="https://github.com/atzski/ibox/releases/latest"><strong>Get Kame</strong></a> · then <strong>Settings › Plugins › Music in the Box</strong>
 
-<sub>No iBox? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Download the standalone app</a> for Windows.</sub>
+<sub>No Kame? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Download the standalone app</a> for Windows.</sub>
 
-Windows 10 and 11 · Free and open source · A plugin for <a href="https://github.com/atzski/ibox">iBox</a>
+<sub>Kame was called iBox. Until the new version is out, the download still has the old name.</sub>
+
+Windows 10 and 11 · Free and open source · A plugin for <a href="https://github.com/atzski/ibox">Kame</a>
 
 <sub>English · <a href="README.fr.md">Français</a></sub>
 
@@ -24,12 +26,12 @@ Windows 10 and 11 · Free and open source · A plugin for <a href="https://githu
 
 ## Open it in the middle of a game
 
-Press **Alt+C** on the keyboard, or hold **View + Y** on a controller. The panel takes the focus while it is open, so your game no longer receives your inputs, and gives it back the moment you close it. The panel never steals a key your game uses: the shortcut can be changed in its settings, and iBox tells you if another app already holds it.
+Press **Alt+C** on the keyboard, or hold **View + Y** on a controller. The panel takes the focus while it is open, so your game no longer receives your inputs, and gives it back the moment you close it. The panel never steals a key your game uses: the shortcut can be changed in its settings, and Kame tells you if another app already holds it.
 
 - **Keyboard or controller.** Everything works with the arrows and Enter, or with the D-pad and A/B.
 - **Glass that follows the game.** The panel blurs what is behind it, so the game stays alive under the glass, and takes on the colours of the album cover.
 - **Stay on screen** if you like: the player stays visible while the game keeps the keyboard and the controller.
-- **Out of your captures.** The panel is hidden from screenshots and clips, including iBox's own.
+- **Out of your captures.** The panel is hidden from screenshots and clips, including Kame's own.
 
 ## Your whole YouTube Music library
 
@@ -54,9 +56,9 @@ Only YouTube Music is followed: a video playing elsewhere (Twitter, YouTube, a b
 
 ## Private by design
 
-YouTube Music runs in its own isolated window, with its own storage. Your Google cookies stay in it: neither iBox nor the plugin ever reads them. That window never shows up in the taskbar; it only appears when you sign in.
+YouTube Music runs in its own isolated window, with its own storage. Your Google cookies stay in it: neither Kame nor the plugin ever reads them. That window never shows up in the taskbar; it only appears when you sign in.
 
-Before installing, iBox lists exactly what the plugin is allowed to do:
+Before installing, Kame lists exactly what the plugin is allowed to do:
 
 - show a panel on top of your games;
 - reserve a keyboard shortcut (Alt+C by default);
@@ -65,37 +67,37 @@ Before installing, iBox lists exactly what the plugin is allowed to do:
 - see the game under its panel, for the glass effect;
 - open music.youtube.com in an isolated window.
 
-Every package is signed by its publisher, and iBox checks the signature before installing anything. A disabled plugin reserves no shortcut and opens no window.
+Every package is signed by its publisher, and Kame checks the signature before installing anything. A disabled plugin reserves no shortcut and opens no window.
 
-## Without iBox: the standalone app
+## Without Kame: the standalone app
 
-Don't use iBox? Music in the Box also exists as a small Windows app of its own: the same panel, the same YouTube Music bridge, nothing else around it.
+Don't use Kame? Music in the Box also exists as a small Windows app of its own: the same panel, the same YouTube Music bridge, nothing else around it.
 
 1. Download `Music.in.the.Box_<version>_x64-setup.exe` from the [latest release](https://github.com/atzski/music-in-the-box/releases/latest) and run it (no administrator rights needed).
 2. The app waits in the notification area. **Alt+C**, or **View + Y** held on a controller, opens the panel over your game; the same again closes it.
 3. Click the tray icon for the settings: shortcut, where the panel sits on screen, staying visible while you play, YouTube Music sign-in, start with Windows, language.
 
-The app speaks English, or French when Windows is in French; Settings › Language changes it. In iBox, the plugin follows the language of iBox.
+The app speaks English, or French when Windows is in French; Settings › Language changes it. In Kame, the plugin follows the language of Kame.
 
-If iBox runs with the plugin at the same time, both want Alt+C: pick another shortcut in one of them.
+If Kame runs with the plugin at the same time, both want Alt+C: pick another shortcut in one of them.
 
-|  | iBox plugin | Standalone app |
+|  | Kame plugin | Standalone app |
 |---|---|---|
-| Install | iBox › Settings › Plugins | Installer from the Releases |
+| Install | Kame › Settings › Plugins | Installer from the Releases |
 | Opens with | Alt+C, View + Y | Alt+C, View + Y |
-| Lives in | iBox | The notification area |
-| YouTube fixes | New plugin version, installed by iBox | New app version |
+| Lives in | Kame | The notification area |
+| YouTube fixes | New plugin version, installed by Kame | New app version |
 
 ## How it is built
 
-The player itself lives in iBox. This repository holds what changes with YouTube: the bridge injected into music.youtube.com. When YouTube changes its pages, a new plugin version fixes it, without a new iBox release.
+The player itself lives in Kame. This repository holds what changes with YouTube: the bridge injected into music.youtube.com. When YouTube changes its pages, a new plugin version fixes it, without a new Kame release.
 
 | Folder | Role |
 |---|---|
 | `bridge/` | The bridge: `parse.js` reads YouTube Music's answers (tested), `bridge.js` drives the player |
 | `test/` | Vitest tests, with recorded YouTube Music answers (`fixtures/`) |
 | `manifest.json` | Identity, permissions, panel and web view |
-| `app/` | The standalone app: interface (React 19) in `app/src`, native side (Tauri 2, Rust) in `app/src-tauri`; most of it comes from iBox |
+| `app/` | The standalone app: interface (React 19) in `app/src`, native side (Tauri 2, Rust) in `app/src-tauri`; most of it comes from Kame |
 
 ```
 npm install
@@ -112,6 +114,6 @@ npm test
 npx tauri build   # installer in app/src-tauri/target/release/bundle/nsis/
 ```
 
-To try a package without publishing it, point iBox to a local catalog with `IBOX_PLUGINS_CATALOG` (see `docs/PLUGINS.md` in iBox).
+To try a package without publishing it, point Kame to a local catalog with `IBOX_PLUGINS_CATALOG` (see `docs/PLUGINS.md` in Kame).
 
 <sub>Music in the Box is not affiliated with YouTube or Google. Made by <a href="https://github.com/atzski">atzski</a>.</sub>
