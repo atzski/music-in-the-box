@@ -12,7 +12,7 @@ Pilotez YouTube Music sans quitter votre partie. Un raccourci, et un petit panne
 
 <sub>Pas de Kame ? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Téléchargez l'app autonome</a> pour Windows.</sub>
 
-<sub>Kame s'appelait iBox, et ce plugin Music in the Box. D'ici la sortie des nouvelles versions, les téléchargements gardent les anciens noms.</sub>
+<sub>Kame s'appelait iBox, et Musique s'appelait Music in the Box : certains téléchargements gardent les anciens noms.</sub>
 
 Windows 10 et 11 · Gratuit et open source · Un plugin pour <a href="https://github.com/atzski/ibox">Kame</a>
 

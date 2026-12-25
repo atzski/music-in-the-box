@@ -12,7 +12,7 @@ Control YouTube Music without leaving your game. One shortcut and a small glass 
 
 <sub>No Kame? <a href="https://github.com/atzski/music-in-the-box/releases/latest">Download the standalone app</a> for Windows.</sub>
 
-<sub>Kame was called iBox, and this plugin was called Music in the Box. Until the new versions are out, the downloads still have the old names.</sub>
+<sub>Kame was called iBox, and Music was called Music in the Box: some downloads still have the old names.</sub>
 
 Windows 10 and 11 · Free and open source · A plugin for <a href="https://github.com/atzski/ibox">Kame</a>
 
